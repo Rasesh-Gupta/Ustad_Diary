@@ -1,0 +1,19 @@
+services:
+  ustaddiary:
+    build: .
+    container_name: ustaddiary-app
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash}
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - SARVAM_MODEL=${SARVAM_MODEL:-saaras:v4}
+      - SQLITE_DB_PATH=/app/data/ustaddiary.db
+    volumes:
+      - ustaddiary_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  ustaddiary_data:

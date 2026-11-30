@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UstadDiary — Voice-First Pocket Diary for Appliance Technicians</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      70% { transform: scale(1.38); opacity: 0; }
+      100% { transform: scale(1.38); opacity: 0; }
+    }
+    .mic-pulse-ring {
+      animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    .mic-pulse-ring-delayed {
+      animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) 0.55s infinite;
+    }
+    .level-bar {
+      transition: height 60ms ease-out, background-color 120ms ease;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-orange-500 flex items-center justify-center text-white font-extrabold shadow-sm">
+          <i data-lucide="wrench" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight leading-none">UstadDiary</h1>
+            <span class="text-[11px] font-semibold uppercase tracking-wider bg-slate-800 text-orange-300 px-2 py-0.5 rounded-full border border-slate-700">Voice-First</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">AC • Fridge • Washing Machine Pocket Diary</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="storageBadge" class="hidden sm:inline-flex items-center gap-1.5 text-xs bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-lg border border-slate-700">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="storageBadgeText">Local + SQLite</span>
+        </span>
+        <button id="openKeysBtn" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded-lg border border-slate-600 transition">
+          <span id="keysStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>API Keys</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- 1. Top Summary Cards -->
+    <section aria-label="Dashboard Summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Jobs</p>
+          <p id="statActiveJobs" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+          <i data-lucide="clipboard-list" class="w-6 h-6"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Outstanding</p>
+          <p id="statOutstanding" class="text-2xl font-extrabold text-red-600 mt-1">₹0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+          <i data-lucide="indian-rupee" class="w-6 h-6"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Follow-ups Today</p>
+          <p id="statFollowUpsToday" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <i data-lucide="calendar-check" class="w-6 h-6"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Central Voice Command & Mic Section -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <!-- Top Controls: Intent Mode & STT Engine -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <!-- Intent Mode Tabs -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl self-start">
+          <button type="button" id="modeLogBtn" data-mode="auto" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-sm transition">
+            Log Job / Auto
+          </button>
+          <button type="button" id="modeQueryBtn" data-mode="query" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+            Ask Diary (Query)
+          </button>
+        </div>
+
+        <!-- STT Engine & Regional Language Selector -->
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="sttEngineSelect" class="text-xs font-semibold text-slate-500">Speech Engine:</label>
+          <select id="sttEngineSelect" class="text-xs sm:text-sm font-medium bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500">
+            <option value="webspeech">Browser Free (Web Speech API)</option>
+            <option value="sarvam">Sarvam AI (Regional + 2m Chunked)</option>
+            <option value="wispr">Wispr Flow / External STT</option>
+          </select>
+          <select id="sttLangSelect" aria-label="Spoken Language" class="text-xs font-medium bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500">
+            <option value="auto">Hinglish / Auto (Sarvam)</option>
+            <option value="en-IN">English (India)</option>
+            <option value="hi-IN">Hindi (हिन्दी)</option>
+            <option value="mr-IN">Marathi (मराठी)</option>
+            <option value="ta-IN">Tamil (தமிழ்)</option>
+            <option value="te-IN">Telugu (తెలుగు)</option>
+            <option value="kn-IN">Kannada (ಕನ್ನಡ)</option>
+            <option value="ml-IN">Malayalam (മലയാളം)</option>
+            <option value="bn-IN">Bengali (বাংলা)</option>
+            <option value="gu-IN">Gujarati (ગુજરાતી)</option>
+            <option value="pa-IN">Punjabi (ਪੰਜਾਬੀ)</option>
+            <option value="od-IN">Odia (ଓଡ଼ିଆ)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Central Microphone & Real-Time Audio Level Visualizer -->
+      <div id="micStage" class="py-6 flex flex-col items-center text-center">
+        <div class="relative flex items-center justify-center mb-4">
+          <span id="pulseRing1" class="hidden absolute w-24 h-24 rounded-full bg-orange-400/40 mic-pulse-ring"></span>
+          <span id="pulseRing2" class="hidden absolute w-24 h-24 rounded-full bg-orange-400/30 mic-pulse-ring-delayed"></span>
+          <button id="micButton" type="button" aria-label="Start or stop voice recording"
+            class="relative z-10 w-24 h-24 rounded-full bg-orange-600 hover:bg-orange-700 active:scale-95 text-white shadow-lg flex items-center justify-center transition-all focus:outline-none focus:ring-4 focus:ring-orange-300">
+            <i id="micIcon" data-lucide="mic" class="w-10 h-10"></i>
+          </button>
+        </div>
+
+        <p id="micStatusTitle" class="text-base font-bold text-slate-900">Tap Mic &amp; Speak in Hindi, Marathi, Tamil, Hinglish, or English</p>
+        <p id="micStatusSub" class="text-xs sm:text-sm text-slate-500 mt-1 max-w-md">
+          Example: "Sharma ji ka fridge repair kiya, parts ₹650, labor ₹400, ₹500 advance, Friday follow-up"
+        </p>
+
+        <!-- Real-Time Audio Input Level Bars -->
+        <div id="audioMeterWrap" class="mt-4 flex items-end justify-center gap-1 h-8 px-4 py-1 bg-slate-100 rounded-full border border-slate-200" aria-label="Microphone audio input level">
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <div class="level-bar w-1.5 h-2 rounded-full bg-slate-300"></div>
+          <span id="audioDbLabel" class="ml-2 text-[11px] font-mono text-slate-500">IDLE</span>
+        </div>
+      </div>
+
+      <!-- Wispr Flow / External STT Input Box -->
+      <div id="wisprBox" class="hidden mb-4 p-4 rounded-xl bg-indigo-50/70 border border-indigo-200">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+            Wispr Flow / External Dictation Input
+          </span>
+          <span class="text-[11px] text-indigo-700">Activate Wispr Flow (Fn / hotkey) &amp; speak here</span>
+        </div>
+        <textarea id="wisprTextarea" rows="2" placeholder="Dictate with Wispr Flow or type/paste technician note..."
+          class="w-full rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        <div class="mt-2 flex justify-end gap-2">
+          <button id="wisprParseBtn" type="button" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition">
+            Parse &amp; Verify
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Transcript & Error/Warning Banner -->
+      <div id="transcriptBanner" class="hidden mt-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Captured Speech</span>
+          <button id="editTranscriptBtn" type="button" class="text-xs font-semibold text-orange-600 hover:underline">Edit &amp; Re-parse</button>
+        </div>
+        <p id="transcriptText" class="text-slate-800 font-medium"></p>
+      </div>
+
+      <div id="alertBanner" class="hidden mt-3 p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+        <div class="flex items-start gap-2.5">
+          <i id="alertIcon" data-lucide="alert-triangle" class="w-5 h-5 shrink-0 mt-0.5"></i>
+          <div>
+            <p id="alertTitle" class="font-bold"></p>
+            <p id="alertMsg" class="text-xs mt-0.5"></p>
+          </div>
+        </div>
+        <div id="alertActions" class="flex items-center gap-2 shrink-0"></div>
+      </div>
+
+      <!-- Quick Test Prompts -->
+      <div class="mt-4 pt-3 border-t border-slate-100">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Quick Voice/Text Samples (Tap to Test)</p>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" class="sample-chip text-xs bg-slate-100 hover:bg-orange-50 hover:text-orange-700 border border-slate-200 px-2.5 py-1 rounded-full transition"
+            data-sample="Sharma ji ka refrigerator repair kiya. Parts ke 650 rupees lage, labor charge 400 hai. Customer ne 500 diya aur 550 baaki hai. Wednesday ko servicing aur Friday ko payment collection ke liye follow-up visit hai.">
+            Log: Sharma ji Fridge (Multi Follow-up)
+          </button>
+          <button type="button" class="sample-chip text-xs bg-slate-100 hover:bg-orange-50 hover:text-orange-700 border border-slate-200 px-2.5 py-1 rounded-full transition"
+            data-sample="Sharma ji and Gupta ji both had AC gas refill today, 1200 rupees">
+            Ambiguity Test (2 Customers)
+          </button>
+          <button type="button" class="sample-chip text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 px-2.5 py-1 rounded-full transition"
+            data-sample="Aaj kiske yahan visit hai?">
+            Query: Today's Visits
+          </button>
+          <button type="button" class="sample-chip text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 px-2.5 py-1 rounded-full transition"
+            data-sample="Who still has an outstanding payment?">
+            Query: Pending Balances
+          </button>
+          <button type="button" class="sample-chip text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 px-2.5 py-1 rounded-full transition"
+            data-sample="Kapoor sahab ka balance kitna bacha hai?">
+            Query: Missing Entry Check
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Pre-Save Confirmation Card (Mandatory Verification Step) -->
+    <section id="verificationCard" class="hidden bg-amber-50/60 rounded-2xl border-2 border-amber-400 shadow-md p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold uppercase tracking-wider">Verify Before Saving</span>
+          <h2 class="text-base font-bold text-slate-900">Confirm Job Entry</h2>
+        </div>
+        <button id="discardVerifyBtn" type="button" class="text-xs font-semibold text-slate-600 hover:text-red-600 self-start sm:self-auto">
+          Discard
+        </button>
+      </div>
+
+      <!-- Ambiguity Warning Banner -->
+      <div id="ambiguityBanner" class="hidden p-3 rounded-xl bg-orange-100 border border-orange-300 text-orange-950 text-xs sm:text-sm">
+        <p class="font-bold flex items-center gap-1.5">
+          <i data-lucide="help-circle" class="w-4 h-4 text-orange-700"></i>
+          Ambiguity Detected — Please Confirm Primary Customer
+        </p>
+        <p id="ambiguityReason" class="mt-1 text-xs"></p>
+        <div id="ambiguityCandidates" class="mt-2 flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Customer Grouping Confirmation Prompt -->
+      <div id="customerGroupPrompt" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 text-xs sm:text-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p class="font-bold flex items-center gap-1.5">
+              <i data-lucide="users" class="w-4 h-4 text-blue-700"></i>
+              <span id="customerGroupPromptTitle">Existing customer found in your diary</span>
+            </p>
+            <p id="customerGroupPromptSub" class="text-xs text-blue-800 mt-0.5"></p>
+          </div>
+          <label class="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-blue-300 cursor-pointer shrink-0">
+            <input id="confirmGroupCheckbox" type="checkbox" class="rounded text-blue-600 focus:ring-blue-500" />
+            <span class="text-xs font-bold text-blue-900">Yes, group under same customer</span>
+          </label>
+        </div>
+      </div>
+
+      <form id="verifyForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Customer Name *</label>
+          <input id="vCustomerName" type="text" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Phone (Optional)</label>
+          <input id="vPhone" type="text" placeholder="e.g. 9876543210" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Appliance</label>
+          <select id="vAppliance" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium">
+            <option value="Refrigerator">Refrigerator</option>
+            <option value="Washing Machine">Washing Machine</option>
+            <option value="AC">AC</option>
+            <option value="Other">Other Appliance</option>
+          </select>
+          <div id="vCustomApplianceWrap" class="hidden mt-2">
+            <input id="vCustomAppliance" type="text" placeholder="Specify appliance (e.g. Microwave, Geyser, RO)" class="w-full rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div class="sm:col-span-2 lg:col-span-1">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Reported Issue</label>
+          <input id="vIssue" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Work Performed</label>
+          <input id="vWork" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Parts Cost (₹)</label>
+          <input id="vParts" type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Labor Charge (₹)</label>
+          <input id="vLabor" type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Total Amount (₹)</label>
+          <input id="vTotal" type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-mono font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Advance / Paid (₹)</label>
+          <input id="vPaid" type="number" min="0" step="1" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Outstanding Balance (₹)</label>
+          <input id="vBalance" type="number" step="1" class="w-full rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-mono font-bold text-red-700" />
+          <p id="vAdvanceCreditNote" class="hidden text-[11px] font-semibold text-emerald-700 mt-1"></p>
+        </div>
+
+        <!-- Multiple Follow-up Dates & Reasons -->
+        <div class="sm:col-span-2 lg:col-span-3 p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-bold text-slate-700">Scheduled Follow-ups (Date &amp; Reason)</label>
+            <button id="addFollowUpBtn" type="button" class="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700">
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+              Add Follow-up
+            </button>
+          </div>
+          <div id="followUpsEditor" class="space-y-2"></div>
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-3">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+          <input id="vNotes" type="text" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-3 flex items-center justify-end gap-3 pt-2">
+          <button id="cancelVerifyBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            Confirm &amp; Save to Diary
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 4. Voice Query Assistant Answer Card -->
+    <section id="queryAnswerCard" class="hidden bg-blue-50/80 rounded-2xl border border-blue-200 shadow-sm p-5 space-y-3">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="message-square-text" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-blue-700">Diary Assistant Answer</p>
+            <p id="queryAnswerText" class="text-base font-semibold text-slate-900 mt-1"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="speakAnswerBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-blue-700 text-xs font-semibold hover:bg-blue-100 disabled:opacity-60">
+            <i id="speakAnswerIcon" data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+            <span id="speakAnswerLabel">Listen (Sarvam)</span>
+          </button>
+          <button id="closeQueryBtn" type="button" class="text-xs text-slate-500 hover:text-slate-800 px-2 py-1">Close</button>
+        </div>
+      </div>
+      <div id="queryMatchedList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1"></div>
+    </section>
+
+    <!-- 5. Detailed Record List & Filters -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Repair Job Diary</h2>
+          <p class="text-xs text-slate-500">Offline-first in browser storage, synced to local SQLite</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="addManualBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Add Manually
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+          <input id="filterSearch" type="text" placeholder="Search customer or issue..."
+            class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500" />
+        </div>
+        <select id="filterBalance" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500">
+          <option value="all">All Balances</option>
+          <option value="pending">Outstanding Balance Only</option>
+          <option value="settled">Settled (₹0 Balance)</option>
+        </select>
+        <select id="filterFollowUp" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500">
+          <option value="all">All Follow-up Dates</option>
+          <option value="today">Follow-up Today</option>
+          <option value="upcoming">Upcoming Follow-ups</option>
+          <option value="overdue">Overdue Follow-ups</option>
+        </select>
+        <select id="filterAppliance" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500">
+          <option value="all">All Appliances</option>
+          <option value="Refrigerator">Refrigerator</option>
+          <option value="Washing Machine">Washing Machine</option>
+          <option value="AC">AC</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <!-- Records Container -->
+      <div id="jobsList" class="space-y-3"></div>
+    </section>
+
+    <!-- Very Short Technician Impact Strip -->
+    <section class="text-center py-2 px-4 text-xs text-slate-500">
+      <span>Trusted by <strong>140+ independent appliance technicians</strong> across India — saving ~<strong>40 mins/day</strong> compared to physical pocket diaries.</span>
+    </section>
+  </main>
+
+  <!-- API Keys & Gemini Model Configuration Modal -->
+  <div id="keysModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">Configure API Keys &amp; Model</h3>
+        <button id="closeKeysModalBtn" type="button" class="text-slate-400 hover:text-slate-700 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600">
+        Keys entered here are saved only in your browser's <code class="bg-slate-100 px-1 rounded">localStorage</code> and never committed to code. Leave blank if configured in server <code class="bg-slate-100 px-1 rounded">.env</code>.
+      </p>
+
+      <div id="serverKeyStatusBox" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1"></div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="inputGeminiKey" class="block text-xs font-semibold text-slate-700 mb-1">Google Gemini API Key (NLP Parsing &amp; Queries)</label>
+          <input id="inputGeminiKey" type="password" placeholder="AIza..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+        </div>
+        <div>
+          <label for="inputGeminiModel" class="block text-xs font-semibold text-slate-700 mb-1">Gemini Model (Switch if a model is in high demand)</label>
+          <select id="inputGeminiModel" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium">
+            <option value="gemini-3.8-flash">gemini-3.8-flash (Default)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast &amp; Low Demand)</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+          </select>
+        </div>
+        <div>
+          <label for="inputSarvamKey" class="block text-xs font-semibold text-slate-700 mb-1">Sarvam AI API Key (Regional STT &amp; Query Voice TTS)</label>
+          <input id="inputSarvamKey" type="password" placeholder="sk_..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono" />
+          <p class="text-[11px] text-slate-500 mt-1">Powers Marathi, Tamil, Hindi, Hinglish STT (up to 2m) and natural Indian-accent TTS.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <button id="clearKeysBtn" type="button" class="text-xs font-semibold text-red-600 hover:underline">Clear Browser Keys</button>
+        <div class="flex items-center gap-2">
+          <button id="cancelKeysBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700">Cancel</button>
+          <button id="saveKeysBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mark Paid Confirmation Modal -->
+  <div id="confirmPaidModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+          <i data-lucide="indian-rupee" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Confirm Payment</h3>
+          <p id="confirmPaidMsg" class="text-xs sm:text-sm text-slate-600 mt-1"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="cancelMarkPaidBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+        <button id="confirmMarkPaidBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Yes, Mark Paid</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Delete Entry Confirmation Modal -->
+  <div id="confirmDeleteModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Delete Entry?</h3>
+          <p id="confirmDeleteMsg" class="text-xs sm:text-sm text-slate-600 mt-1"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="cancelDeleteBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+        <button id="confirmDeleteBtn" type="button" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Yes, Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

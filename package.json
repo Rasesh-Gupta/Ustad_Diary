@@ -1,0 +1,20 @@
+{
+  "name": "ustaddiary-voice-prototype",
+  "version": "1.0.0",
+  "description": "Voice-first pocket diary for independent appliance repair technicians in India (Refrigerator, Washing Machine, AC)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "multer": "^1.4.5-lts.1",
+    "better-sqlite3": "^11.3.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

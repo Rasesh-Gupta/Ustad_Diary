@@ -1,0 +1,21 @@
+# Environment variables & secrets (NEVER commit .env!)
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+npm-debug.log*
+
+# Local SQLite database & uploaded temp audio
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.README.md
